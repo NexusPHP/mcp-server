@@ -154,13 +154,18 @@ final class ToolStore implements MutableToolStoreInterface
                 throw new ToolOutputValidationException($name, []);
             }
 
-            $outputData = $result->structuredContent;
+            $outputSchema = (array) ($encoded['outputSchema'] ?? []);
+            $outputErrors = $this->validator->validate($result->structuredContent, $outputSchema);
 
-            if ([] === $outputData && ! $this->acceptsArray($tool->outputSchema)) {
-                $outputData = new \stdClass();
+            if ([] === $result->structuredContent && [] !== $outputErrors) {
+                $result = new CallToolResult(
+                    content: $result->content,
+                    structuredContent: new \stdClass(),
+                    isError: $result->isError,
+                    meta: $result->meta,
+                );
+                $outputErrors = $this->validator->validate($result->structuredContent, $outputSchema);
             }
-
-            $outputErrors = $this->validator->validate($outputData, (array) ($encoded['outputSchema'] ?? []));
 
             if ([] !== $outputErrors) {
                 throw new ToolOutputValidationException($name, $outputErrors);
@@ -178,16 +183,6 @@ final class ToolStore implements MutableToolStoreInterface
             )],
             isError: true,
         );
-    }
-
-    /**
-     * @param array<string, mixed> $schema
-     */
-    private function acceptsArray(array $schema): bool
-    {
-        $type = $schema['type'] ?? null;
-
-        return 'array' === $type || (\is_array($type) && \in_array('array', $type, true));
     }
 
     private function announceListChange(): void
